@@ -12,7 +12,12 @@ engine code.
 - **Advise before applying** anything non-trivial (API changes, new dependencies, model
   or sampling changes): lay out the options and a recommendation, then wait for a
   go-ahead.
-- **Let the owner test before committing.** Don't commit until they say so.
+- **Nothing reaches main without the owner's test or approval.** Work on a branch and, with
+  their go-ahead, open a PR that says what was tested. A separate agent reviews every code
+  change before it's merged, and the PR records the outcome; changes to text only don't
+  need it. Record the owner's yes on the PR, then squash-merge.
+- **Release commits are the exception:** they're made on main, and stay local until the
+  owner approves the push.
 - **Releases and pushes need a go-ahead.** A release is public the moment it's created,
   and apps download its models.
 - **Record settled decisions here**, as the current state, not as a history of changes.
@@ -68,10 +73,11 @@ engine code.
 
 A release tags the code and carries the models, under one version:
 
-1. `Tools/maia3_export/release_models.sh <version>`: zips the 23M and 5M models from
+1. Run `swift test` with both models installed.
+2. `Tools/maia3_export/release_models.sh <version>`: zips the 23M and 5M models from
    `out/` (checked against their content hashes) and records them in `manifest.json`.
-2. Commit, and tag `<version>`.
-3. With the owner's go-ahead: `git push origin main <version>`, then
+3. Commit, and tag `<version>`.
+4. With the owner's go-ahead: `git push origin main <version>`, then
    `Tools/maia3_export/release_models.sh <version> --publish`.
 
 A new model changes the zips' hashes, so apps update their pin. Versions follow semantic
