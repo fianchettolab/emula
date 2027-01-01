@@ -11,6 +11,23 @@ final class UpstreamTests: XCTestCase {
         XCTAssertEqual(manifest?["maia3_commit"] as? String, maia3Commit)
     }
 
+    /// The fixtures must come from the model in the manifest: run generate_fixtures.py after an export.
+    func testFixturesComeFromTheManifestsModel() throws {
+        struct Manifest: Decodable {
+            struct Model: Decodable { let artifacts: [Artifact] }
+            struct Artifact: Decodable {
+                let file: String
+                let content_sha256: String?
+            }
+            let models: [String: Model]
+        }
+        let url = Repo.export.appendingPathComponent("manifest.json")
+        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url))
+        let meta = Fixture.shipped.meta
+        let artifact = manifest.models["maia3-23m"]?.artifacts.first { $0.file == meta.model }
+        XCTAssertEqual(try XCTUnwrap(artifact).content_sha256, meta.contentSHA256)
+    }
+
     func testModel() async throws {
         let compiled = try await MLModel.compileModel(at: Repo.model())
         defer { try? FileManager.default.removeItem(at: compiled) }

@@ -137,7 +137,7 @@ class CoreMLModel:
 
     def __init__(self, path, manifest):
         artifacts = json.loads(manifest.read_text())["models"][MODEL]["artifacts"]
-        self.content_sha256 = next(a["content_sha256"] for a in artifacts if a["file"] == path.name)
+        self.content_sha256 = next((a.get("content_sha256") for a in artifacts if a["file"] == path.name), None)
         if not path.is_dir() or describe(path)["content_sha256"] != self.content_sha256:
             sys.exit(f"{path} is missing or doesn't match manifest.json; run export_maia3.py --models 23m")
         self.model = ct.models.MLModel(str(path), compute_units=ct.ComputeUnit.CPU_ONLY)

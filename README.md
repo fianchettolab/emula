@@ -64,7 +64,8 @@ Tools/maia3_export/install_model.sh --to <your app>/Maia
 The script downloads the model from this repo's release and checks its SHA-256 against
 `manifest.json`, or exports it from the pinned checkpoint (Python 3.13). It's Maia-3 23M with
 8-bit weights, about 24 MB. Its move probabilities are typically within 0.002 of the original
-model's; the spec has [the measurements](docs/maia3-spec.md#export-results).
+model's; the spec has [the measurements](docs/maia3-spec.md#export-results). Coming from
+0.2.0, delete `maia3-23m-fp32.mlpackage` from your app, or Xcode bundles both.
 
 ## Building
 

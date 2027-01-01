@@ -82,8 +82,8 @@ For each model:
      inference). 5M and 23M also meet a plain 1e-4.
    - int8 must be within **0.01** on legal-move probabilities and **0.02** on W/D/L, and
      pick the same top move.
-   - fp16 must be within **1e-3** on legal-move probabilities and pick the same top move. If it fails, the file is deleted and the manifest records
-     the failure.
+   - fp16 must be within **1e-3** on legal-move probabilities and pick the same top move. If
+     it fails, the file is deleted and the manifest records the failure.
 
 ## Reproducibility
 
@@ -99,11 +99,11 @@ For each model:
 ## Golden fixtures
 
 `generate_fixtures.py` runs the model to ship on the test positions and writes the fixtures
-for the Swift port to `fixtures/` (committed; about 1 MB). `verify_fixtures.py` re-encodes every case using only the rules in
-`docs/maia3-spec.md`, as a check that the spec is complete. See
-[`fixtures/README.md`](fixtures/README.md) for the format.
+for the Swift port to `fixtures/` (committed; about 1 MB). `verify_fixtures.py` re-encodes
+every case using only the rules in `docs/maia3-spec.md`, as a check that the spec is
+complete. See [`fixtures/README.md`](fixtures/README.md) for the format.
 
 ```bash
-.venv/bin/python generate_fixtures.py                      # needs the model in out/
+.venv/bin/python generate_fixtures.py                      # needs the model in out/; gets the 5M checkpoint
 .venv/bin/python verify_fixtures.py fixtures/*.json
 ```

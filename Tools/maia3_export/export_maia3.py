@@ -249,7 +249,7 @@ def export_coreml(model, inputs, path, spec, precision):
     )
     mlmodel.author = "CSSLab, University of Toronto (Maia-3)"
     mlmodel.license = "AGPL-3.0"
-    mlmodel.short_description = f"{spec['alias']} ({precision}), converted for Fianchetto. See docs/maia3-spec.md."
+    mlmodel.short_description = f"{spec['alias']} ({precision}), converted for Emula. See docs/maia3-spec.md."
     # The date would change the content hash from one day to the next.
     mlmodel.user_defined_metadata.pop("com.github.apple.coremltools.conversion_date", None)
     mlmodel.user_defined_metadata.update({
@@ -285,7 +285,7 @@ def export_coreml_int8(source, inputs, path, spec):
     config = cto.OptimizationConfig(global_config=cto.OpLinearQuantizerConfig(
         mode="linear_symmetric", dtype="int8", granularity="per_channel"))
     mlmodel = cto.linear_quantize_weights(ct.models.MLModel(str(source), skip_model_load=True), config)
-    mlmodel.short_description = (f"{spec['alias']} (int8 weights, fp32 computation), converted for Fianchetto. "
+    mlmodel.short_description = (f"{spec['alias']} (int8 weights, fp32 computation), converted for Emula. "
                                  "See docs/maia3-spec.md.")
     if path.exists():
         shutil.rmtree(path)
@@ -420,7 +420,9 @@ def export_model(key, out_dir, formats, fp16=True):
     if "coreml" in formats:
         path = out_dir / f"{spec['alias']}-fp32.mlpackage"
         ok &= record(path, "mlpackage", "fp32", export_coreml(export_model_, inputs, path, spec, "fp32"), fp32_ok)
-        if spec.get("int8") and ok:
+        if spec.get("int8") and not ok:
+            print("   int8 skipped: an export it relies on failed")
+        elif spec.get("int8"):
             source, path = path, out_dir / f"{spec['alias']}-int8.mlpackage"
             ok &= record(path, "mlpackage", "int8", export_coreml_int8(source, inputs, path, spec), int8_ok)
     if "coreml" in formats and fp16:

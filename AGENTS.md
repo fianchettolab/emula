@@ -40,8 +40,8 @@ engine code.
 ## Settled decisions
 
 - **Runtime:** Core ML, with 8-bit weights and fp32 computation. Computing in fp16 is off by
-  up to 0.03 on a move's probability, so it isn't shipped. ONNX Runtime is the fallback, added only if Core ML ever fails on a
-  device.
+  up to 0.03 on a move's probability, so it isn't shipped. ONNX Runtime is the fallback,
+  added only if Core ML ever fails on a device.
 - **Parity:** fp32 exports must match PyTorch within |error| ≤ 1e-4 + 1e-5 × |reference|,
   with the same top move everywhere. The relative term is for 79M's larger logits. The
   8-bit model, made from the fp32 export, must stay within 0.01 of PyTorch on legal-move
@@ -74,7 +74,7 @@ engine code.
 
 ## Releasing
 
-A release tags the code and carries the models, under one version:
+A release tags the code and carries the model, under one version:
 
 1. Run `swift test` with the model installed.
 2. `Tools/maia3_export/release_models.sh <version>`: zips the model from `out/`
@@ -83,7 +83,7 @@ A release tags the code and carries the models, under one version:
 4. With the owner's go-ahead: `git push origin main <version>`, then
    `Tools/maia3_export/release_models.sh <version> --publish`.
 
-A new model changes the zips' hashes, so apps update their pin. Versions follow semantic
+A new model changes the zip's hash, so apps update their pin. Versions follow semantic
 versioning; while it's 0.x, a minor version may break the API.
 
 ## Gotchas

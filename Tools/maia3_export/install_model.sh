@@ -4,9 +4,9 @@
 #
 #   install_model.sh --to <dir>
 #
-# 1. Downloads the model from the release in manifest.json, if it has it, and checks the zip's SHA-256
-#    (needs only curl, shasum and unzip; gh while the repo is private). EMULA_RELEASE_URL
-#    replaces the releases URL, for testing.
+# 1. Downloads the model from the release in manifest.json, if it has it, and checks the
+#    zip's SHA-256 (needs only curl, shasum and unzip; gh while the repo is private).
+#    EMULA_RELEASE_URL replaces the releases URL, for testing.
 # 2. Otherwise reuses an existing export in out/ when its content hash matches manifest.json.
 # 3. Otherwise exports it from the pinned checkpoint (first run: sets up the Python venv, a
 #    few minutes).

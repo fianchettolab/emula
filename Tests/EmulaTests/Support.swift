@@ -42,7 +42,13 @@ enum MLComputeUnitsChoice: String, Sendable {
 struct Fixture: Decodable, Sendable {
     struct Meta: Decodable, Sendable {
         let model: String
+        let contentSHA256: String
         let cases: Int
+
+        enum CodingKeys: String, CodingKey {
+            case model, cases
+            case contentSHA256 = "content_sha256"
+        }
     }
 
     struct Case: Decodable, Sendable {
