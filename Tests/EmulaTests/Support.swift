@@ -3,32 +3,31 @@ import Foundation
 import XCTest
 @testable import Emula
 
-/// Paths into the repo. Fixtures are committed; exported models live in the untracked
-/// Tools/maia3_export/out (built by export_maia3.py), so tests that need one skip without it.
+/// Paths into the repo. Fixtures are committed; the model lives in the untracked
+/// Tools/maia3_export/out (put there by install_model.sh), so tests that need it skip without it.
 enum Repo {
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let export = root.appendingPathComponent("Tools/maia3_export")
 
-    static func model(_ size: String) throws -> URL {
-        let url = export.appendingPathComponent("out/maia3-\(size)-fp32.mlpackage")
+    static func model() throws -> URL {
+        let url = export.appendingPathComponent("out/maia3-23m-int8.mlpackage")
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw XCTSkip("\(url.lastPathComponent) not found; run Tools/maia3_export/export_maia3.py")
+            throw XCTSkip("\(url.lastPathComponent) not found; run Tools/maia3_export/install_model.sh --to Tools/maia3_export/out")
         }
         return url
     }
 }
 
-/// One session per model for the whole test run: compiling and loading takes a second or two.
+/// One session per compute-unit setting for the whole test run: compiling and loading takes a second or two.
 actor Sessions {
     static let shared = Sessions()
-    private var sessions: [String: MaiaSession] = [:]
+    private var sessions: [MLComputeUnitsChoice: MaiaSession] = [:]
 
-    func session(_ size: String, computeUnits: MLComputeUnitsChoice = .all) async throws -> MaiaSession {
-        let key = "\(size)-\(computeUnits)"
-        if let session = sessions[key] { return session }
-        let session = try await MaiaSession(modelURL: Repo.model(size), computeUnits: computeUnits.units, seed: 0)
-        sessions[key] = session
+    func session(computeUnits: MLComputeUnitsChoice = .all) async throws -> MaiaSession {
+        if let session = sessions[computeUnits] { return session }
+        let session = try await MaiaSession(modelURL: Repo.model(), computeUnits: computeUnits.units, seed: 0)
+        sessions[computeUnits] = session
         return session
     }
 }
@@ -113,11 +112,8 @@ struct Fixture: Decodable, Sendable {
     let meta: Meta
     let cases: [Case]
 
-    static let m23 = load("23m")
-    static let m5 = load("5m")
-
-    static func load(_ size: String) -> Fixture {
-        let url = Repo.export.appendingPathComponent("fixtures/maia3-\(size)-fixtures.json")
+    static let shipped: Fixture = {
+        let url = Repo.export.appendingPathComponent("fixtures/maia3-23m-fixtures.json")
         return try! JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
-    }
+    }()
 }

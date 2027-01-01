@@ -4,7 +4,7 @@ import XCTest
 /// bestMove end to end: every move legal, and a fixed seed replays the same game.
 final class GameTests: XCTestCase {
     func testOpeningMoveAtTemperatureZero() async throws {
-        let session = try await Sessions.shared.session("5m")
+        let session = try await Sessions.shared.session()
         let result = try await session.bestMove(in: MaiaGame(), selfElo: 1500, opponentElo: 1500, temperature: 0)
         XCTAssertEqual(result.move, "e2e4")
         XCTAssertEqual(result.topMoves.count, 10)
@@ -15,9 +15,9 @@ final class GameTests: XCTestCase {
     /// Every fixture position, sampled at temperature 1 in both history modes: the move must
     /// always be legal, including castling, en passant and (under)promotions.
     func testEveryFixturePositionGivesALegalMove() async throws {
-        let session = try await Sessions.shared.session("5m")
+        let session = try await Sessions.shared.session()
         await session.reseed(7)
-        for c in Fixture.m5.cases {
+        for c in Fixture.shipped.cases {
             let legal = Set(try c.game.legalMoves())
             for topP in [1.0, 0.9] {
                 let result = try await session.bestMove(
@@ -42,7 +42,7 @@ final class GameTests: XCTestCase {
     /// A self-play game at temperature 1, until no legal move is left or 160 plies. Each
     /// move is checked against the legal moves before it is played.
     func playGame(seed: UInt64) async throws -> [String] {
-        let session = try await Sessions.shared.session("5m")
+        let session = try await Sessions.shared.session()
         await session.reseed(seed)
         var game = MaiaGame()
         while game.moves.count < 160 {
@@ -67,7 +67,7 @@ final class GameTests: XCTestCase {
     }
 
     func testCheckmateHasNoMove() async throws {
-        let session = try await Sessions.shared.session("5m")
+        let session = try await Sessions.shared.session()
         let mated = MaiaGame(moves: ["f2f3", "e7e5", "g2g4", "d8h4"])
         do {
             _ = try await session.bestMove(in: mated, selfElo: 1500, opponentElo: 1500, temperature: 0)

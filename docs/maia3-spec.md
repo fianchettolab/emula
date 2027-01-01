@@ -263,9 +263,9 @@ says little about iPhones; `docs/maia3-perf.md` measures those.
 | 23M | 6.7 / 7.0 ms | 7.1 / 12.1 ms | 0.8 s |
 | 79M | 20.8 / 21.3 ms | 17.4 / 23.9 ms | 1.2 s |
 
-**Model choice:** 23M is the model to ship: fast enough on an iPhone (`docs/maia3-perf.md`)
-at about 92 MB. 79M is 316 MB, and the paper shows little gain over 23M. 5M is for fast
-tests.
+**Model choice:** 23M with 8-bit weights is the model to ship: about 24 MB, against 92 MB in
+fp32, and 23M is fast enough on an iPhone (`docs/maia3-perf.md`). 79M is 316 MB in fp32, and
+the paper shows little gain over 23M.
 
 ### Export results
 
@@ -285,7 +285,18 @@ move matches. Worst errors over both Core ML compute-unit settings:
 All fp32 exports pick the same top move as PyTorch in 41/41 positions. 79M's logits reach
 about 24, so its absolute error reflects float32 rounding (relative error about 1e-5;
 PyTorch itself differs by 5e-5 between batched and single inference). No fp16 model is
-produced. Sizes and hashes are in `Tools/maia3_export/manifest.json`.
+produced.
+
+**8-bit weights:** the 23M fp32 export is also saved with its weights in 8 bits (linear,
+symmetric, per channel); it still computes in fp32. It passes when legal-move probabilities
+are within 0.01, W/D/L within 0.02 and every top move matches. Against PyTorch:
+
+| Positions | Worst move probability | Worst W/D/L | Same top move |
+|---|---|---|---|
+| The export's 41 | 0.0081 | 0.0134 | 41/41 |
+| The fixtures' 402 cases (top 10 moves) | 0.0139 (median 0.0020) | 0.0120 (median 0.0014) | 401/402 |
+
+The one that differs is a near tie: 18.67% against 18.65%. Sizes and hashes are in `Tools/maia3_export/manifest.json`.
 
 Notes for the Swift side:
 - Core ML models take batch 1 and **int32** Elo inputs (Core ML has no int64 inputs). The

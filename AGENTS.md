@@ -26,10 +26,10 @@ engine code.
 
 ## Build and test
 
-- **Models for the tests:** `Tools/maia3_export/install_model.sh --to Tools/maia3_export/out`
-  and the same with `--model 5m`. The model tests skip without them.
-- **Tests:** `swift test` (about 30 s on the Mac) checks the encoder against the
-  Python fixtures, Scacchi's legal moves against python-chess, both models' parity, the
+- **The model for the tests:** `Tools/maia3_export/install_model.sh --to
+  Tools/maia3_export/out`. The model tests skip without it.
+- **Tests:** `swift test` (about 40 s on the Mac) checks the encoder against the
+  Python fixtures, Scacchi's legal moves against python-chess, the model's parity, the
   sampler and seeded self-play. Keep builds free of warnings in the Swift 6 language mode.
 - **The Python side** (export, fixtures, parity) needs Python 3.13 and macOS; see the
   tools' README.
@@ -39,15 +39,18 @@ engine code.
 
 ## Settled decisions
 
-- **Runtime:** Core ML in fp32. fp16 fails the 1e-3 parity target for every model size,
-  so it isn't shipped. ONNX Runtime is the fallback, added only if Core ML ever fails on a
+- **Runtime:** Core ML, with 8-bit weights and fp32 computation. Computing in fp16 is off by
+  up to 0.03 on a move's probability, so it isn't shipped. ONNX Runtime is the fallback, added only if Core ML ever fails on a
   device.
 - **Parity:** fp32 exports must match PyTorch within |error| ≤ 1e-4 + 1e-5 × |reference|,
   with the same top move everywhere. The relative term is for 79M's larger logits. The
-  Swift port must stay within 1e-3 on the top-10 probabilities and W/D/L.
-- **Sizes:** 23M is the one to ship (about 92 MB in fp32, about 5 ms a move on an
-  iPhone 17, against a target of under 100 ms warm on a recent iPhone). 5M is for the
-  tests. 79M (316 MB) gains little over 23M and isn't released.
+  8-bit model, made from the fp32 export, must stay within 0.01 of PyTorch on legal-move
+  probabilities and 0.02 on W/D/L, with the same top move, on the export's positions: a
+  small drift is accepted for a quarter of the size. The Swift port must stay within 1e-3
+  of the same 8-bit model run from Python, so the drift can't hide a bug in it.
+- **One model:** 23M with 8-bit weights (about 24 MB) is the only one released and tested.
+  5M and 79M can still be exported by hand; 79M gains little over 23M. The target is under
+  100 ms a move, warm, on a recent iPhone.
 - **Sampling** follows upstream's top-p rule exactly: it leaves out the move that crosses
   the threshold (spec 8.5). Temperature 0 is argmax, lowest index on ties.
 - **History modes:** both are supported (`MaiaHistoryMode`). The current position eight
@@ -73,9 +76,9 @@ engine code.
 
 A release tags the code and carries the models, under one version:
 
-1. Run `swift test` with both models installed.
-2. `Tools/maia3_export/release_models.sh <version>`: zips the 23M and 5M models from
-   `out/` (checked against their content hashes) and records them in `manifest.json`.
+1. Run `swift test` with the model installed.
+2. `Tools/maia3_export/release_models.sh <version>`: zips the model from `out/`
+   (checked against its content hash) and records it in `manifest.json`.
 3. Commit, and tag `<version>`.
 4. With the owner's go-ahead: `git push origin main <version>`, then
    `Tools/maia3_export/release_models.sh <version> --publish`.
@@ -87,6 +90,8 @@ versioning; while it's 0.x, a minor version may break the API.
 
 - **Pins:** torch 2.7.0 and coremltools 9.0 go together; coremltools 9.0 fails with newer
   torch.
+- **A new model needs new fixtures:** run `generate_fixtures.py` after exporting 23M; it
+  reads the model in `out/`.
 - **An `.mlpackage` isn't byte-reproducible:** `Manifest.json` gets fresh UUIDs on every
   export. Compare models by `content_sha256` (the spec in deterministic serialization),
   never by file hashes.

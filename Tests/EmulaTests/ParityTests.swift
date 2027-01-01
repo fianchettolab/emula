@@ -1,30 +1,28 @@
 import XCTest
 @testable import Emula
 
-/// The Core ML models through Emula against the PyTorch fixtures: top-1 move, top-10
-/// probabilities and W/D/L within 1e-3, and the sampler's choices.
+/// The model through Emula against the same model run from Python (the fixtures): top-1 move,
+/// top-10 probabilities and W/D/L within 1e-3, and the sampler's choices. How far the 8-bit
+/// model is from the original PyTorch one is checked by export_maia3.py.
 final class ParityTests: XCTestCase {
     static let tolerance = 1e-3
 
-    func test23MAllComputeUnits() async throws {
-        try await checkParity(size: "23m", fixture: .m23, computeUnits: .all)
-    }
-
-    func test5MAllComputeUnits() async throws {
-        try await checkParity(size: "5m", fixture: .m5, computeUnits: .all)
+    func testAllComputeUnits() async throws {
+        try await checkParity(computeUnits: .all)
     }
 
     /// The CPU fallback must give the same answers.
-    func test5MCPUOnly() async throws {
-        try await checkParity(size: "5m", fixture: .m5, computeUnits: .cpuOnly)
+    func testCPUOnly() async throws {
+        try await checkParity(computeUnits: .cpuOnly)
     }
 
-    func checkParity(size: String, fixture: Fixture, computeUnits: MLComputeUnitsChoice) async throws {
-        let session = try await Sessions.shared.session(size, computeUnits: computeUnits)
+    func checkParity(computeUnits: MLComputeUnitsChoice) async throws {
+        let fixture = Fixture.shipped
+        let session = try await Sessions.shared.session(computeUnits: computeUnits)
         var worstProb = 0.0, worstValue = 0.0, boundaryCases = 0
 
         for c in fixture.cases {
-            let context = "\(size) \(computeUnits) \(c.id) \(c.label)"
+            let context = "\(computeUnits) \(c.id) \(c.label)"
             let tokens = try MaiaEncoder.tokens(for: c.game, mode: c.mode)
             let output = try await session.predict(tokens: tokens, selfElo: c.selfElo, opponentElo: c.opponentElo)
             let legal = try c.game.legalMoves().map { MaiaMoveDecoder.index(of: $0, blackToMove: c.blackToMove)! }
@@ -73,7 +71,7 @@ final class ParityTests: XCTestCase {
                 }
             }
         }
-        print("\(size) \(computeUnits) [\(session.computeUnits.rawValue)]: \(fixture.cases.count) cases, "
+        print("\(computeUnits) [\(session.computeUnits.rawValue)]: \(fixture.cases.count) cases, "
             + "worst top-10 prob error \(worstProb), worst W/D/L error \(worstValue), boundary nuclei \(boundaryCases)")
     }
 }

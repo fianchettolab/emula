@@ -37,8 +37,8 @@ contract (input encoding, move vocabulary, value head, sampling) is in
 | Path | What it is |
 |---|---|
 | `Sources/Emula/` | `MaiaSession` (actor: Core ML, `bestMove`), `MaiaGame`, `MaiaEncoder`, `MaiaMoveDecoder`, `MaiaSampler` |
-| `Tests/EmulaTests/` | The encoder against the Python fixtures, the legal moves against python-chess, the models' parity, the sampler, seeded self-play |
-| `Tools/maia3_export/` | Exports Maia-3 to Core ML and ONNX, checks parity, writes `manifest.json` and the golden fixtures; installs and releases the models (see its README) |
+| `Tests/EmulaTests/` | The encoder against the Python fixtures, the legal moves against python-chess, the model's parity, the sampler, seeded self-play |
+| `Tools/maia3_export/` | Exports Maia-3 to Core ML and ONNX, checks parity, writes `manifest.json` and the golden fixtures; installs and releases the model (see its README) |
 | `docs/` | The model contract and the performance notes |
 | `Package.swift` | `Emula`, over Scacchi |
 
@@ -54,17 +54,17 @@ contract (input encoding, move vocabulary, value head, sampling) is in
 
 ## The model
 
-The models aren't in git and aren't package resources (SwiftPM binary targets only take
-XCFrameworks). Install one into your app's sources, where Xcode compiles it:
+The model isn't in git and isn't a package resource (SwiftPM binary targets only take
+XCFrameworks). Install it into your app's sources, where Xcode compiles it:
 
 ```bash
 Tools/maia3_export/install_model.sh --to <your app>/Maia
 ```
 
 The script downloads the model from this repo's release and checks its SHA-256 against
-`manifest.json`, or exports it from the pinned checkpoint (Python 3.13). 23M is the one to
-ship (about 92 MB in fp32, about 5 ms a move on an iPhone 17); 5M is for the tests, and 79M
-(316 MB) adds little over 23M.
+`manifest.json`, or exports it from the pinned checkpoint (Python 3.13). It's Maia-3 23M with
+8-bit weights, about 24 MB. Its move probabilities are typically within 0.002 of the original
+model's; the spec has [the measurements](docs/maia3-spec.md#export-results).
 
 ## Building
 
@@ -74,13 +74,11 @@ override (in Xcode, or `swift package edit scacchi --path ../scacchi`). Then:
 
 ```bash
 Tools/maia3_export/install_model.sh --to Tools/maia3_export/out
-Tools/maia3_export/install_model.sh --model 5m --to Tools/maia3_export/out
 swift test
 ```
 
-The tests load the 23M and 5M models from `Tools/maia3_export/out/` (where the export puts
-them too) and skip the model tests when they're missing. With both, all 23 run (about 30 s
-on the Mac).
+The tests load the model from `Tools/maia3_export/out/` (where the export puts it too) and
+skip the model tests when it's missing. They take about 40 s on the Mac.
 
 ## Licence
 

@@ -4,20 +4,18 @@ import XCTest
 /// The encoder and Scacchi's move generation against the Python fixtures. No model needed.
 final class EncoderTests: XCTestCase {
     func testEncodingMatchesFixturesExactly() throws {
-        for fixture in [Fixture.m23, Fixture.m5] {
-            for c in fixture.cases {
-                let tokens = try MaiaEncoder.tokens(for: c.game, mode: c.mode)
-                XCTAssertEqual(tokens.count, 64 * 97)
-                let active = tokens.indices.filter { tokens[$0] != 0 }
-                XCTAssertEqual(active, c.tokensActive, "\(fixture.meta.model) \(c.id) \(c.label)")
-                XCTAssertTrue(tokens.allSatisfy { $0 == 0 || $0 == 1 })
-            }
+        for c in Fixture.shipped.cases {
+            let tokens = try MaiaEncoder.tokens(for: c.game, mode: c.mode)
+            XCTAssertEqual(tokens.count, 64 * 97)
+            let active = tokens.indices.filter { tokens[$0] != 0 }
+            XCTAssertEqual(active, c.tokensActive, "\(c.id) \(c.label)")
+            XCTAssertTrue(tokens.allSatisfy { $0 == 0 || $0 == 1 })
         }
     }
 
     /// Maia's legality rests on Scacchi's (shakmaty's) move generator: it must agree with python-chess.
     func testLegalMovesMatchPythonChess() throws {
-        for c in Fixture.m23.cases {
+        for c in Fixture.shipped.cases {
             let legal = Set(try c.game.legalMoves())
             XCTAssertEqual(legal.count, c.legalMoveCount, "\(c.id) \(c.label) \(c.fen)")
             for move in c.topMoves {

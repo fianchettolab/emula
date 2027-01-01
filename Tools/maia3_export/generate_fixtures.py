@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Generate golden test fixtures for the Swift port of Maia-3.
 
-    python generate_fixtures.py                 # 23M and 5M
-    python generate_fixtures.py --models 5m
+    python generate_fixtures.py
 
 Each fixture records, for one position, history mode and Elo pair: the game as a start FEN
 plus UCI moves, the exact model input, the top-10 moves, W/D/L, and the expected result of
-the upstream sampler for a few temperature/top-p settings. Outputs come from the upstream
-PyTorch model. The format is described in fixtures/README.md; the encoding in
+the upstream sampler for a few temperature/top-p settings. Outputs come from the model to
+ship, 23M with 8-bit weights, run in Core ML on the CPU from out/ (export_maia3.py checks it
+against PyTorch). The format is described in fixtures/README.md; the encoding in
 docs/maia3-spec.md.
 """
 
@@ -19,14 +19,20 @@ from collections import deque
 from pathlib import Path
 
 import chess
+import coremltools as ct
+import numpy as np
 import torch
 
 from maia3.dataset import get_historical_tokens, get_legal_moves_mask, tokenize_board
 from maia3.utils import get_all_possible_moves, mirror_move
 
-from export_maia3 import CHECKPOINTS, MAIA3_COMMIT, fetch_checkpoint, load_reference_model
+from export_maia3 import (
+    CHECKPOINTS, INPUT_NAMES, MAIA3_COMMIT, OUTPUT_NAMES, describe, fetch_checkpoint, load_reference_model,
+)
 
 HERE = Path(__file__).resolve().parent
+MODEL = "maia3-23m"
+MODEL_FILE = f"{MODEL}-int8.mlpackage"
 VOCAB = get_all_possible_moves()
 VOCAB_INDEX = {uci: i for i, uci in enumerate(VOCAB)}
 
@@ -123,7 +129,23 @@ def to_uci(board, index):
 def run(model, tokens, self_elo, opponent_elo):
     with torch.no_grad():
         move, value, ponder = model(tokens.unsqueeze(0), torch.tensor([self_elo]), torch.tensor([opponent_elo]))
-    return move[0], value[0], float(ponder[0])
+    return move[0], value[0], float(ponder.flatten()[0])
+
+
+class CoreMLModel:
+    """The exported model, called like the PyTorch one. It must be the one in manifest.json."""
+
+    def __init__(self, path, manifest):
+        artifacts = json.loads(manifest.read_text())["models"][MODEL]["artifacts"]
+        self.content_sha256 = next(a["content_sha256"] for a in artifacts if a["file"] == path.name)
+        if not path.is_dir() or describe(path)["content_sha256"] != self.content_sha256:
+            sys.exit(f"{path} is missing or doesn't match manifest.json; run export_maia3.py --models 23m")
+        self.model = ct.models.MLModel(str(path), compute_units=ct.ComputeUnit.CPU_ONLY)
+
+    def __call__(self, tokens, self_elo, opponent_elo):
+        inputs = (tokens.numpy(), self_elo.numpy().astype(np.int32), opponent_elo.numpy().astype(np.int32))
+        out = self.model.predict(dict(zip(INPUT_NAMES, inputs)))
+        return tuple(torch.from_numpy(np.asarray(out[name]).reshape(1, -1)) for name in OUTPUT_NAMES)
 
 
 # --- Upstream sampling, deterministic parts ------------------------------------------
@@ -238,10 +260,7 @@ def make_case(model, cfg, number, label, start_fen, moves, mode, white_elo, blac
     }
 
 
-def generate(key, out_dir, positions):
-    spec = CHECKPOINTS[key]
-    cfg, model = load_reference_model(spec, fetch_checkpoint(spec))
-
+def generate(model, cfg, out_dir, positions):
     cases = []
     for number, (label, fen, moves) in enumerate(positions, start=1):
         white_elo, black_elo = ELO_PAIRS[number % len(ELO_PAIRS)]
@@ -250,10 +269,11 @@ def generate(key, out_dir, positions):
 
     fixture = {
         "meta": {
-            "model": spec["alias"],
-            "checkpoint_sha256": spec["sha256"],
+            "model": MODEL_FILE,
+            "content_sha256": model.content_sha256,
             "maia3_commit": MAIA3_COMMIT,
             "generated_by": "Tools/maia3_export/generate_fixtures.py",
+            "coremltools": ct.__version__,
             "torch": torch.__version__,
             "chess": chess.__version__,
             "positions": len(positions),
@@ -266,7 +286,7 @@ def generate(key, out_dir, positions):
         },
         "cases": cases,
     }
-    path = out_dir / f"maia3-{key}-fixtures.json"
+    path = out_dir / f"{MODEL}-fixtures.json"
     path.write_text(json.dumps(fixture, separators=(",", ":")) + "\n")
 
     counts = {}
@@ -281,12 +301,14 @@ def generate(key, out_dir, positions):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--models", nargs="+", choices=list(CHECKPOINTS), default=["23m", "5m"])
     parser.add_argument("--out", type=Path, default=HERE / "fixtures")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
-    # Self-play positions come from the 5M model so every fixture file shares the same games.
+    exported = CoreMLModel(HERE / "out" / MODEL_FILE, HERE / "manifest.json")
+
+    # The self-play games come from the 5M PyTorch model, so they stay the same when the
+    # exported model changes.
     spec = CHECKPOINTS["5m"]
     cfg, model = load_reference_model(spec, fetch_checkpoint(spec))
     positions = CURATED + selfplay_positions(model, cfg)
@@ -294,8 +316,7 @@ def main():
         board = boards_for(fen, moves)[-1]
         if not board.is_valid() or board.is_game_over():
             sys.exit(f"bad position: {label}")
-    for key in args.models:
-        generate(key, args.out, positions)
+    generate(exported, cfg, args.out, positions)
 
 
 if __name__ == "__main__":

@@ -52,6 +52,7 @@ CHECKPOINTS = {
         "filename": "maia3-23m.pt",
         "bytes": 91799307,
         "sha256": "bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569",
+        "int8": True,  # the model to ship: also exported with 8-bit weights
     },
     "79m": {
         "alias": "maia3-79m",
@@ -68,11 +69,13 @@ OUTPUT_NAMES = ["move_logits", "value_logits", "ponder"]
 
 # fp32 exports must match PyTorch on every output within |error| <= ATOL + RTOL * |reference|
 # (numpy.allclose). The relative term covers the larger logits of the 79M model. fp16 is kept
-# only if legal-move probabilities stay within the Swift parity tolerance and the top move
-# never changes.
+# only if legal-move probabilities stay within FP16_MAX_PROB and the top move never changes.
+# int8 (8-bit weights, fp32 computation) has looser limits on those and on W/D/L.
 FP32_ATOL = 1e-4
 FP32_RTOL = 1e-5
 FP16_MAX_PROB = 1e-3
+INT8_MAX_PROB = 1e-2
+INT8_MAX_WDL = 2e-2
 
 ELO_PAIRS = [(800, 800), (1500, 1500), (2200, 1800), (1200, 1600)]
 
@@ -194,6 +197,8 @@ def compare(outputs, reference, masks):
                                 for out, ref in zip(outputs, reference))
     probs, ref_probs = legal_probs(outputs[0], masks), legal_probs(reference[0], masks)
     errors["legal_probs"] = float(np.abs(probs - ref_probs).max())
+    everything = np.ones(reference[1].shape, dtype=bool)
+    errors["wdl"] = float(np.abs(legal_probs(outputs[1], everything) - legal_probs(reference[1], everything)).max())
     errors["top1_agree"] = f"{int((probs.argmax(1) == ref_probs.argmax(1)).sum())}/{len(masks)}"
     errors["top1_all"] = bool((probs.argmax(1) == ref_probs.argmax(1)).all())
     return errors
@@ -201,6 +206,10 @@ def compare(outputs, reference, masks):
 
 def fp32_ok(errors):
     return errors["fp32_within"] and errors["top1_all"]
+
+
+def int8_ok(errors):
+    return errors["legal_probs"] <= INT8_MAX_PROB and errors["wdl"] <= INT8_MAX_WDL and errors["top1_all"]
 
 
 # --- Exporters -----------------------------------------------------------------------
@@ -241,6 +250,8 @@ def export_coreml(model, inputs, path, spec, precision):
     mlmodel.author = "CSSLab, University of Toronto (Maia-3)"
     mlmodel.license = "AGPL-3.0"
     mlmodel.short_description = f"{spec['alias']} ({precision}), converted for Fianchetto. See docs/maia3-spec.md."
+    # The date would change the content hash from one day to the next.
+    mlmodel.user_defined_metadata.pop("com.github.apple.coremltools.conversion_date", None)
     mlmodel.user_defined_metadata.update({
         "maia3_commit": MAIA3_COMMIT,
         "checkpoint_sha256": spec["sha256"],
@@ -263,6 +274,27 @@ def export_coreml(model, inputs, path, spec, precision):
     if path.exists():
         shutil.rmtree(path)
     mlmodel.save(str(path))
+    return predict_coreml(path, inputs)
+
+
+def export_coreml_int8(source, inputs, path, spec):
+    """The fp32 export at `source` with its weights in 8 bits. It still computes in fp32."""
+    import coremltools as ct
+    import coremltools.optimize.coreml as cto
+
+    config = cto.OptimizationConfig(global_config=cto.OpLinearQuantizerConfig(
+        mode="linear_symmetric", dtype="int8", granularity="per_channel"))
+    mlmodel = cto.linear_quantize_weights(ct.models.MLModel(str(source), skip_model_load=True), config)
+    mlmodel.short_description = (f"{spec['alias']} (int8 weights, fp32 computation), converted for Fianchetto. "
+                                 "See docs/maia3-spec.md.")
+    if path.exists():
+        shutil.rmtree(path)
+    mlmodel.save(str(path))
+    return predict_coreml(path, inputs)
+
+
+def predict_coreml(path, inputs):
+    import coremltools as ct
 
     results = {}
     for units in (ct.ComputeUnit.CPU_ONLY, ct.ComputeUnit.ALL):
@@ -369,7 +401,7 @@ def export_model(key, out_dir, formats, fp16=True):
         passed = all(gate(e) for e in checks.values())
         for runtime, e in checks.items():
             print(f"   {path.name} [{runtime}]: logits {e['move_logits']:.2e}, value {e['value_logits']:.2e}, "
-                  f"ponder {e['ponder']:.2e}, legal probs {e['legal_probs']:.2e}, top-1 {e['top1_agree']}")
+                  f"ponder {e['ponder']:.2e}, legal probs {e['legal_probs']:.2e}, W/D/L {e['wdl']:.2e}, top-1 {e['top1_agree']}")
         print(f"   {path.name}: {'PASS' if passed else 'FAIL'}")
         entry = {"file": path.name, "format": fmt, "precision": precision, "parity_passed": passed,
                  "parity": {r: {k: v for k, v in e.items() if k not in ("top1_all", "fp32_within")}
@@ -388,6 +420,9 @@ def export_model(key, out_dir, formats, fp16=True):
     if "coreml" in formats:
         path = out_dir / f"{spec['alias']}-fp32.mlpackage"
         ok &= record(path, "mlpackage", "fp32", export_coreml(export_model_, inputs, path, spec, "fp32"), fp32_ok)
+        if spec.get("int8") and ok:
+            source, path = path, out_dir / f"{spec['alias']}-int8.mlpackage"
+            ok &= record(path, "mlpackage", "int8", export_coreml_int8(source, inputs, path, spec), int8_ok)
     if "coreml" in formats and fp16:
         # fp16 is optional: a failed parity check drops the file but doesn't fail the run.
         path = out_dir / f"{spec['alias']}-fp16.mlpackage"
@@ -421,7 +456,8 @@ def main():
         "generated_by": "Tools/maia3_export/export_maia3.py",
         "maia3_commit": MAIA3_COMMIT,
         "tools": tool_versions(),
-        "tolerances": {"fp32_atol": FP32_ATOL, "fp32_rtol": FP32_RTOL, "fp16_max_legal_prob": FP16_MAX_PROB},
+        "tolerances": {"fp32_atol": FP32_ATOL, "fp32_rtol": FP32_RTOL, "fp16_max_legal_prob": FP16_MAX_PROB,
+                       "int8_max_legal_prob": INT8_MAX_PROB, "int8_max_wdl": INT8_MAX_WDL},
     })
     manifest.setdefault("models", {})
 
