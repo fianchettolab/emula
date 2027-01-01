@@ -13,7 +13,9 @@
   "tolerances": {
     "fp32_atol": 0.0001,
     "fp32_rtol": 1e-05,
-    "fp16_max_legal_prob": 0.001
+    "fp16_max_legal_prob": 0.001,
+    "int8_max_legal_prob": 0.01,
+    "int8_max_wdl": 0.02
   },
   "models": {
     "maia3-5m": {
@@ -126,6 +128,7 @@
               "value_logits": 4.172325134277344e-06,
               "ponder": 3.8743019104003906e-07,
               "legal_probs": 4.339080457660405e-06,
+              "wdl": 1.1738328170585177e-06,
               "top1_agree": "41/41"
             }
           },
@@ -143,6 +146,7 @@
               "value_logits": 2.1457672119140625e-06,
               "ponder": 3.7997961044311523e-07,
               "legal_probs": 1.9475594972284682e-06,
+              "wdl": 4.4595637560540524e-07,
               "top1_agree": "41/41"
             },
             "coreml_all": {
@@ -150,15 +154,16 @@
               "value_logits": 3.2186508178710938e-06,
               "ponder": 3.7997961044311523e-07,
               "legal_probs": 2.357950457609892e-06,
+              "wdl": 5.062567604019463e-07,
               "top1_agree": "41/41"
             }
           },
-          "bytes": 92102336,
-          "content_sha256": "d55d6c6824a656271990a653adfed8869f5c6cb56a9c1b28b08ab0b69f4985a8",
+          "bytes": 92102270,
+          "content_sha256": "324b6feab63a894adfbd3a3806bed3df9ab27f0a9044efe0127dfa1038be2a64",
           "files": {
             "Data/com.apple.CoreML/model.mlmodel": {
-              "bytes": 336663,
-              "sha256": "2ad8f3c627f86fe42b00866732c0d3e8a3c87910cd6d788d42942a28b3980bba"
+              "bytes": 336597,
+              "sha256": "5104283795b87432db732042d9f05e9877f745d3cba158ecbe28d87e961f859a"
             },
             "Data/com.apple.CoreML/weights/weight.bin": {
               "bytes": 91765056,
@@ -166,7 +171,47 @@
             },
             "Manifest.json": {
               "bytes": 617,
-              "sha256": "71028424d24069a593bad77e4f2d6d32c5ac896890b3674b8938bd3d605488fc"
+              "sha256": "0d7f39b2e73e41758ce5ee403e0a9f1daf1ab3d50e57e0cc35c76b0bdd84854f"
+            }
+          }
+        },
+        {
+          "file": "maia3-23m-int8.mlpackage",
+          "format": "mlpackage",
+          "precision": "int8",
+          "parity_passed": true,
+          "parity": {
+            "coreml_cpu_only": {
+              "move_logits": 0.20797967910766602,
+              "value_logits": 0.03643271327018738,
+              "ponder": 0.002553587779402733,
+              "legal_probs": 0.008090572981084176,
+              "wdl": 0.013373047003937433,
+              "top1_agree": "41/41"
+            },
+            "coreml_all": {
+              "move_logits": 0.20796728134155273,
+              "value_logits": 0.03643205761909485,
+              "ponder": 0.002553548663854599,
+              "legal_probs": 0.008090114038114438,
+              "wdl": 0.013372703541106645,
+              "top1_agree": "41/41"
+            }
+          },
+          "bytes": 23775519,
+          "content_sha256": "f9ee6609a359b0712493bfb44316e6497c52ad74d4c13fcb5f971518c26217c5",
+          "files": {
+            "Data/com.apple.CoreML/model.mlmodel": {
+              "bytes": 350198,
+              "sha256": "0c3eae57edc19295034872afb5c05ba3b7b7fe3ee532f777bb168482a58e856e"
+            },
+            "Data/com.apple.CoreML/weights/weight.bin": {
+              "bytes": 23424704,
+              "sha256": "cc3b70002d4c1a3e337d4fa3c23d4ff809210f6ef324125001be06ce39a069e7"
+            },
+            "Manifest.json": {
+              "bytes": 617,
+              "sha256": "859977f8d56333b9e73daee6eb2e2dce9fd845856b8f6a126ddbe2d5a9280d2d"
             }
           }
         },
@@ -181,6 +226,7 @@
               "value_logits": 0.01572561264038086,
               "ponder": 0.003954336047172546,
               "legal_probs": 0.029538975403526735,
+              "wdl": 0.0034657775894664233,
               "top1_agree": "40/41"
             },
             "coreml_all": {
@@ -188,6 +234,7 @@
               "value_logits": 0.004367828369140625,
               "ponder": 0.0007196664810180664,
               "legal_probs": 0.0038334713734188286,
+              "wdl": 0.0008982314841020633,
               "top1_agree": "41/41"
             }
           }

@@ -1,6 +1,10 @@
 # Maia-3 performance
 
-How fast and how heavy Maia-3 23M, the model to ship, is on real hardware through Emula.
+How fast and how heavy Maia-3 23M is on real hardware through Emula. **The iPhone results are
+for the fp32 model.** The model to ship now has 8-bit weights and isn't measured on a device
+yet. On a Mac (from Python) it takes the same time a move on the CPU, 6.4 ms, but its first
+load with all compute units took longer: 2.8 s against 1.2 s.
+
 **Target:** warm inference under 100 ms on a recent iPhone.
 
 ## How to measure
@@ -13,7 +17,7 @@ slower, and the results must reflect what users get.
 For each Core ML compute-unit setting (`all`, `cpuAndNeuralEngine`, `cpuAndGPU`,
 `cpuOnly`), the benchmark:
 
-1. loads the bundled 23M model (`maia3-23m-fp32.mlmodelc`), including one warm-up
+1. loads the bundled 23M model (`maia3-23m-int8.mlmodelc`), including one warm-up
    prediction;
 2. times 100 raw inferences over four positions (start, opening, middlegame, endgame) and
    reports p50, p95 and max;
@@ -31,6 +35,8 @@ Let the device cool between runs; the benchmark prints the thermal state.
 ## Results
 
 ### Devices
+
+The fp32 model:
 
 | Device | iOS | Cold load | Compute units | Load + warm-up | Inference p50 / p95 | bestMove p50 / p95 | Memory after load | Peak |
 |---|---|---|---|---|---|---|---|---|
